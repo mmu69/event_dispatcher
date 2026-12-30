@@ -1,0 +1,58 @@
+# Minimal standalone ESPHome example for ESP32.
+# Place this file beside the components/ directory.
+esphome:
+  name: dispatcher-demo
+  friendly_name: Dispatcher Demo
+  on_boot:
+    - priority: -100
+      then:
+        - event_dispatcher.publish:
+            id: demo_bus
+            event: demo.ping
+        - event_dispatcher.set_state:
+            id: demo_bus
+            state: demo.enabled
+            value: true
+        - event_dispatcher.set_value:
+            id: demo_bus
+            value: demo.temperature
+            data: 20.5
+        - event_dispatcher.set_text:
+            id: demo_bus
+            text: demo.message
+            data: "Hello from ESPHome"
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+event_dispatcher:
+  id: demo_bus
+  on_event:
+    - event: demo.ping
+      then:
+        - logger.log: "Received demo.ping"
+  on_state:
+    - state: demo.enabled
+      then:
+        - lambda: |-
+            ESP_LOGI("demo", "State: %d", static_cast<int>(state));
+  on_value:
+    - value: demo.temperature
+      then:
+        - lambda: |-
+            ESP_LOGI("demo", "Value: %.1f", value);
+  on_text:
+    - text: demo.message
+      then:
+        - lambda: |-
+            ESP_LOGI("demo", "Text: %s (known=%d)", text.c_str(), known);
+

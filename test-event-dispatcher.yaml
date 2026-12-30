@@ -1,0 +1,101 @@
+# Hardware regression test for ESPHome Event Dispatcher.
+# Run on a dedicated ESP32, not a production thermostat.
+# Place beside components/event_dispatcher/ and flash this YAML.
+esphome:
+  name: event-dispatcher-test
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            using esphome::event_dispatcher::State;
+            static int events = 0;
+            static int states = 0;
+            static int values = 0;
+            static int texts = 0;
+            static int failures = 0;
+            auto check = [](bool condition, const char *message) {
+              if (!condition) {
+                ++failures;
+                ESP_LOGE("dispatcher_test", "FAIL: %s", message);
+              } else {
+                ESP_LOGI("dispatcher_test", "PASS: %s", message);
+              }
+            };
+            auto &bus = id(test_bus);
+            // Callbacks are synchronous. Use static counters to avoid dangling captures.
+            bus.add_on_event_callback([](const std::string &name) {
+              if (name == "test.event") ++events;
+            });
+            bus.add_on_state_callback([](const std::string &name, State state) {
+              if (name == "test.shared") ++states;
+            });
+            bus.add_on_value_callback([](const std::string &name, float value) {
+              if (name == "test.shared") ++values;
+            });
+            bus.add_on_text_callback([](const std::string &name, const std::string &text, bool known) {
+              if (name == "test.shared") ++texts;
+            });
+
+            check(!bus.has_state("test.shared"), "state initially absent");
+            check(bus.get_state("test.shared") == State::UNKNOWN, "state defaults UNKNOWN");
+            check(!bus.has_value("test.shared"), "value initially absent");
+            check(std::isnan(bus.get_value("test.shared")), "value defaults NaN");
+            check(!bus.has_text("test.shared"), "text initially absent");
+            check(bus.get_text("test.shared").empty(), "text defaults empty");
+
+            bus.publish("test.event");
+            bus.publish("test.event");
+            check(events == 2, "events always notify");
+
+            bus.set_state("test.shared", State::UNKNOWN);
+            check(bus.has_state("test.shared") && states == 1, "first UNKNOWN state notifies");
+            bus.set_state("test.shared", State::UNKNOWN);
+            bus.set_state("test.shared", State::ON);
+            bus.set_state("test.shared", State::ON);
+            bus.set_state("test.shared", State::OFF);
+            check(states == 3 && bus.get_state("test.shared") == State::OFF,
+                  "state notifies only changes");
+
+            bus.set_value("test.shared", NAN);
+            check(bus.has_value("test.shared") && values == 1, "first NaN notifies");
+            bus.set_value("test.shared", NAN);
+            bus.set_value("test.shared", 20.5f);
+            bus.set_value("test.shared", 20.5f);
+            bus.set_value("test.shared", NAN);
+            check(values == 3 && std::isnan(bus.get_value("test.shared")),
+                  "NaN equality and numeric changes");
+
+            bus.set_text("test.shared", "");
+            check(bus.has_text("test.shared") && texts == 1, "empty text is known");
+            bus.set_text("test.shared", "");
+            bus.set_text("test.shared", "automatic");
+            check(texts == 2 && bus.get_text("test.shared") == "automatic",
+                  "text changes only");
+            bus.clear_text("test.shared");
+            bus.clear_text("test.shared");
+            check(texts == 3 && !bus.has_text("test.shared"),
+                  "clear makes text unknown once");
+
+            check(bus.has_state("test.shared") && bus.has_value("test.shared") &&
+                  !bus.has_text("test.shared"), "same name, independent fields");
+            if (failures == 0) {
+              ESP_LOGI("dispatcher_test", "ALL TESTS PASSED");
+            } else {
+              ESP_LOGE("dispatcher_test", "%d TEST(S) FAILED", failures);
+            }
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+  level: DEBUG
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+event_dispatcher:
+  id: test_bus
