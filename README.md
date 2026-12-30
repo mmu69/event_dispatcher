@@ -119,6 +119,7 @@ using esphome::event_dispatcher::State;
 
 id(cv_events).publish("schedule.updated");
 id(cv_events).set_state("heating.active", State::ON);
+id(cv_events).set_state("heating.active", true);
 id(cv_events).set_value("heating.temperature", 20.5f);
 id(cv_events).set_text("heating.mode", "automatic");
 id(cv_events).clear_text("heating.mode");
