@@ -37,6 +37,9 @@ void EventDispatcher::set_state(const std::string &name, State state) {
   entry.state = state;
   state_callbacks_.call(name, state);
 }
+void EventDispatcher::set_state(const std::string& name, bool state) {
+	this->set_state(name, state ? State::ON : State::OFF);
+}
 
 bool EventDispatcher::has_value(const std::string &name) const {
   auto it = values_.find(name);

@@ -33,6 +33,7 @@ class EventDispatcher : public Component {
   void add_on_text_callback(std::function<void(const std::string &, const std::string &, bool)> callback);
 
   void set_state(const std::string &name, State state);
+  void set_state(const std::string& name, bool state);
   State get_state(const std::string &name) const;
   bool has_state(const std::string &name) const;
 

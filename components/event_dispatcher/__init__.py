@@ -106,7 +106,10 @@ async def set_state_to_code(config, action_id, template_arg, args):
     parent = await cg.get_variable(config[CONF_ID])
     var = cg.new_Pvariable(action_id, template_arg, parent)
     cg.add(var.set_name(config[CONF_STATE]))
-    cg.add(var.set_data(STATE_VALUES[config[CONF_VALUE]]))
+    state = config[CONF_VALUE].upper()
+    cg.add(var.set_data(cg.RawExpression(
+        f"esphome::event_dispatcher::State::{state}"
+    )))
     return var
 
 @automation.register_action(
